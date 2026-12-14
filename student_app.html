@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트인재개발원 KDT 출결 앱 (모바일 시연)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800&display=swap');
+        body { font-family: 'Pretendard', sans-serif; }
+
+        @keyframes phoneShake {
+            0%, 100% { transform: translateX(0); }
+            15%, 45%, 75% { transform: translateX(-6px); }
+            30%, 60%, 90% { transform: translateX(6px); }
+        }
+        .animate-phone-shake {
+            animation: phoneShake 0.45s ease-in-out;
+        }
+
+        @keyframes bannerDrop {
+            0% { opacity: 0; transform: translateY(-24px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-banner-drop {
+            animation: bannerDrop 0.35s ease-out forwards;
+        }
+
+        @keyframes bellRing {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-16deg) scale(1.08); }
+            40% { transform: rotate(16deg) scale(1.08); }
+            60% { transform: rotate(-12deg) scale(1.05); }
+            80% { transform: rotate(12deg) scale(1.05); }
+        }
+        .animate-bell-ring {
+            animation: bellRing 0.85s ease-in-out infinite;
+        }
+
+        @keyframes pulseBorder {
+            0%, 100% { box-shadow: inset 0 0 0 4px rgba(254, 240, 138, 0.85); }
+            50% { box-shadow: inset 0 0 0 4px rgba(254, 240, 138, 0.15); }
+        }
+        .animate-alarm-border {
+            animation: pulseBorder 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-200 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- 시연용 학생 전환 & 입·퇴실 알림 시연 컨트롤 바 -->
+    <div class="mb-3 flex flex-wrap items-center justify-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-slate-300 text-xs">
+        <a href="./index.html" class="font-bold text-slate-500 hover:text-slate-800 mr-1">← 홈</a>
+        <span class="font-bold text-slate-600">시연 학생:</span>
+        <button onclick="switchStudent('김민준')" class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold hover:bg-rose-200">김민준 (결석 여유 0일)</button>
+        <button onclick="switchStudent('박서연')" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold hover:bg-amber-200">박서연 (QR 누락 3회)</button>
+        <button onclick="switchStudent('이도현')" class="px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-semibold hover:bg-blue-200">이도현 (지각 누적 2회)</button>
+        <span class="text-slate-300">|</span>
+        <button onclick="startQrReminderFlow('입실')" class="px-3 py-1 rounded-full bg-slate-800 text-white font-semibold hover:bg-slate-700">⏰ 입실 알림 시연</button>
+        <button onclick="startQrReminderFlow('퇴실')" class="px-3 py-1 rounded-full bg-rose-600 text-white font-semibold hover:bg-rose-500">⏰ 퇴실 알림 시연</button>
+        <button id="mute-toggle-btn" onclick="toggleMute()" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200" title="알림음 켜기/끄기">🔊 소리 ON</button>
+    </div>
+
+    <!-- 스마트폰 프레임 -->
+    <div id="phone-frame" class="w-full max-w-[390px] h-[780px] bg-white rounded-[42px] shadow-2xl border-[10px] border-slate-900 flex flex-col overflow-hidden relative">
+
+        <!-- 상단 상태바 & 앱 헤더 -->
+        <div class="bg-slate-900 text-white pt-3 pb-4 px-5">
+            <div class="flex justify-between items-center text-[11px] text-slate-400 mb-2">
+                <span>09:02</span>
+                <span class="bg-slate-800 px-3 py-0.5 rounded-full text-slate-200">KDT 스마트출결</span>
+                <span>5G · 100%</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-xs text-blue-300">스마트인재개발원 · AI과정</p>
+                    <h1 id="app-user-title" class="text-lg font-bold">김민준 훈련생님</h1>
+                </div>
+                <span id="app-status-pill" class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-semibold">주의</span>
+            </div>
+        </div>
+
+        <!-- 스크롤 가능한 앱 본문 영역 -->
+        <div id="app-content" class="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3.5">
+
+            <!-- [탭 1] 홈 화면 -->
+            <div id="tab-home" class="space-y-3.5">
+                <!-- 출결 알림 카드 -->
+                <div id="nudge-card" class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded">출결 알림</span>
+                        <span class="text-[11px] text-amber-700">방금 전</span>
+                    </div>
+                    <p id="nudge-text" class="text-xs text-slate-700 leading-relaxed mt-1.5"></p>
+                    <div id="counseling-cta-wrap" class="hidden mt-2.5 pt-2 border-t border-amber-200/70">
+                        <button onclick="requestCounseling()" class="text-[11px] font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded-lg transition">
+                            담임 상담 신청하기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 출석률 핵심 요약 카드 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <p class="text-xs text-slate-500">이번 단위기간 출석률</p>
+                            <p id="stat-rate" class="text-3xl font-extrabold text-slate-900">80.0%</p>
+                        </div>
+                        <div class="text-right text-xs">
+                            <p class="text-slate-500">추가 결석 여유: <b id="stat-remain" class="text-rose-600">0일</b></p>
+                            <p class="text-slate-500">지각·조퇴 누적: <b id="stat-penalty" class="text-slate-800">0/3회</b></p>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                        <div id="stat-bar" class="bg-blue-600 h-full rounded-full transition-all duration-300" style="width: 80%"></div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-slate-100 text-center text-xs">
+                        <div><span class="text-slate-400 block">결석</span><b id="cnt-absent" class="text-slate-800">0</b></div>
+                        <div><span class="text-slate-400 block">지각</span><b id="cnt-late" class="text-slate-800">0</b></div>
+                        <div><span class="text-slate-400 block">조퇴</span><b id="cnt-early" class="text-slate-800">0</b></div>
+                        <div><span class="text-slate-400 block">QR미인증</span><b id="cnt-qr" class="text-amber-600">0</b></div>
+                    </div>
+                </div>
+
+                <!-- 오늘의 QR 출결 상태 & 예방 알림 시연 -->
+                <div id="qr-home-card" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 transition-all">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <h2 class="text-sm font-bold text-slate-800">오늘의 QR 체크 현황</h2>
+                        <span id="qr-badge" class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">입실 완료</span>
+                    </div>
+                    <p id="qr-guide" class="text-xs text-slate-500 mb-3">입실(09:00) 체크 완료 · 퇴실(18:00) 전 알림이 울립니다.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="simulateQrCheck('입실')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+                            입실 QR 체크
+                        </button>
+                        <button onclick="simulateExitReminder()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-xs font-bold">
+                            퇴실 5분 전 알림 테스트
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 알림 설정 상자 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xs font-bold text-slate-800">🔔 QR 인증 예방 알림 설정</h3>
+                        <span class="text-[10px] text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded">직접 선택</span>
+                    </div>
+
+                    <div>
+                        <p class="text-[11px] text-slate-500 mb-1.5">알림 받는 방법</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" id="ch-btn-kakao" onclick="setAlertChannel('kakao')" class="py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600">카카오톡</button>
+                            <button type="button" id="ch-btn-app" onclick="setAlertChannel('app')" class="py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600">앱 알람</button>
+                            <button type="button" id="ch-btn-both" onclick="setAlertChannel('both')" class="py-1.5 rounded-lg text-xs font-bold border border-blue-600 bg-blue-600 text-white">둘 다</button>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center pt-1">
+                        <span class="text-[11px] text-slate-500">알림 시간</span>
+                        <div class="flex items-center gap-1 text-xs font-semibold text-slate-700">
+                            <span>입·퇴실</span>
+                            <select id="alert-minutes" onchange="setAlertMinutes(this.value)" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-slate-50 font-bold text-slate-800">
+                                <option value="5" selected>5분</option>
+                                <option value="10">10분</option>
+                                <option value="15">15분</option>
+                            </select>
+                            <span>전</span>
+                        </div>
+                    </div>
+
+                    <p class="text-[11px] text-slate-400 leading-snug pt-1 border-t border-slate-100">
+                        둘 다 선택 시: 카카오톡 알림톡이 먼저 오고, 확인하지 않으면 마감 2분 전 앱 알람이 울림
+                    </p>
+                </div>
+            </div>
+
+            <!-- [탭 2] 출결·기관 안내 챗봇 (자주 하는 질문 선택형) -->
+            <div id="tab-chat" class="hidden flex-col h-full space-y-3">
+                <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-900">
+                    <b>출결·기관 안내 챗봇</b><br>
+                    선생님께 묻기 망설여지는 규정이나 기관 안내를 아래 질문에서 선택해 보세요!
+                </div>
+                <div id="mobile-chat-log" class="flex-1 space-y-2.5 overflow-y-auto pr-1 text-xs">
+                    <div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-700 leading-relaxed">
+                        안녕하세요! 궁금한 출결 규정이나 기관 안내 항목을 아래에서 선택해 주세요.
+                    </div>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                    <p class="text-[11px] font-bold text-slate-500">자주 하는 질문 선택</p>
+                    <div class="grid grid-cols-1 gap-1.5">
+                        <button onclick="mobileSelectFaq('지각 3번이면 어떻게 되나요?')" class="text-left text-xs bg-white hover:bg-blue-50 border border-slate-200 px-3 py-2 rounded-xl text-slate-700 font-semibold flex justify-between items-center">
+                            <span>Q. 지각 3번이면 어떻게 되나요?</span>
+                            <span class="text-[10px] text-blue-600">선택 →</span>
+                        </button>
+                        <button onclick="mobileSelectFaq('병원 가면 출석 인정돼요?')" class="text-left text-xs bg-white hover:bg-blue-50 border border-slate-200 px-3 py-2 rounded-xl text-slate-700 font-semibold flex justify-between items-center">
+                            <span>Q. 병원 가면 출석 인정돼요?</span>
+                            <span class="text-[10px] text-blue-600">선택 →</span>
+                        </button>
+                        <button onclick="mobileSelectFaq('장려금·수료 80% 기준이 뭐예요?')" class="text-left text-xs bg-white hover:bg-blue-50 border border-slate-200 px-3 py-2 rounded-xl text-slate-700 font-semibold flex justify-between items-center">
+                            <span>Q. 장려금·수료 80% 기준이 뭐예요?</span>
+                            <span class="text-[10px] text-blue-600">선택 →</span>
+                        </button>
+                        <button onclick="mobileSelectFaq('훈련 참여 확인서는 어디서?')" class="text-left text-xs bg-white hover:bg-blue-50 border border-slate-200 px-3 py-2 rounded-xl text-slate-700 font-semibold flex justify-between items-center">
+                            <span>Q. 훈련 참여 확인서는 어디서?</span>
+                            <span class="text-[10px] text-blue-600">선택 →</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [탭 3] 사유 제출 화면 -->
+            <div id="tab-fix" class="hidden space-y-3">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-800">지각·결석 사유 제출</h2>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">신청 유형</label>
+                        <select id="fix-type" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50">
+                            <option value="QR 인증 실패 사유">QR 인증 실패 사유 (카드 분실·단말기 고장 등)</option>
+                            <option value="지각/조퇴 사유 제출">지각·조퇴 사유 및 예상 도착시간</option>
+                            <option value="공가/병가 증빙 안내 요청">공가·병가 증빙서류 제출 안내</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-500 mb-1">상세 내용</label>
+                        <textarea id="fix-memo" rows="3" placeholder="예: 퇴실할 때 앱 오류로 QR이 안 찍혔습니다. / 병원 진료 확인서 제출 예정입니다." class="w-full text-xs border border-slate-200 rounded-xl p-2.5 bg-slate-50"></textarea>
+                    </div>
+                    <button onclick="submitFixRequest()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                        담임 강사에게 제출하기
+                    </button>
+                </div>
+
+                <div id="fix-history" class="space-y-2">
+                    <p class="text-xs font-bold text-slate-500 px-1">최근 제출 내역</p>
+                    <div class="bg-white p-3 rounded-xl border border-slate-100 text-xs flex justify-between items-center">
+                        <div>
+                            <p class="font-semibold text-slate-800">QR 인증 실패 사유</p>
+                            <p class="text-[11px] text-slate-400">단말기 오류 · 담임 확인 중</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold">확인 중</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 앱 내 플로팅 토스트 -->
+        <div id="app-toast" class="hidden absolute bottom-20 left-4 right-4 bg-slate-900/95 text-white text-xs py-2.5 px-3.5 rounded-xl text-center shadow-lg z-20"></div>
+
+        <!-- 하단 네비게이션 바 -->
+        <nav class="bg-white border-t border-slate-200 grid grid-cols-3 py-2.5 text-center">
+            <button onclick="switchTab('home')" id="nav-home" class="text-blue-600 font-bold text-xs flex flex-col items-center">
+                <span>🏠</span>
+                <span class="mt-0.5">홈·QR</span>
+            </button>
+            <button onclick="switchTab('chat')" id="nav-chat" class="text-slate-400 font-medium text-xs flex flex-col items-center">
+                <span>🤖</span>
+                <span class="mt-0.5">안내 챗봇</span>
+            </button>
+            <button onclick="switchTab('fix')" id="nav-fix" class="text-slate-400 font-medium text-xs flex flex-col items-center">
+                <span>📝</span>
+                <span class="mt-0.5">사유 제출</span>
+            </button>
+        </nav>
+
+        <!-- iOS 스타일 홈 인디케이터 -->
+        <div class="bg-white pb-2 flex justify-center">
+            <div class="w-28 h-1 bg-slate-900 rounded-full"></div>
+        </div>
+
+        <!-- 1단계: 잠금화면 알림 배너 -->
+        <div id="overlay-stage-1" class="hidden absolute inset-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-800 text-white z-30 flex flex-col justify-between p-5">
+            <div>
+                <div class="flex justify-between items-center text-[11px] text-slate-400 mb-6">
+                    <span>SKT · 5G</span>
+                    <span>100%</span>
+                </div>
+                <div class="text-center my-4">
+                    <p id="lock-date" class="text-xs text-slate-400">12월 11일 금요일</p>
+                    <p id="lock-clock" class="text-6xl font-extralight tracking-tight mt-1">17:55</p>
+                </div>
+
+                <div id="lock-banners" class="space-y-2.5 mt-6"></div>
+            </div>
+
+            <div class="text-center space-y-2 pb-2">
+                <p id="lock-hint-text" class="text-[11px] text-slate-400">배너를 탭하면 알림톡 내용을 확인합니다</p>
+                <button onclick="closeAllOverlays()" class="text-[11px] text-slate-400 underline">닫기</button>
+                <div class="w-28 h-1 bg-white/60 rounded-full mx-auto mt-2"></div>
+            </div>
+        </div>
+
+        <!-- 2단계: 카카오톡 알림톡 화면 -->
+        <div id="overlay-stage-2" class="hidden absolute inset-0 bg-[#BACEE0] text-slate-900 z-30 flex flex-col justify-between">
+            <div class="bg-[#A9BDCE] px-4 pt-3 pb-3 flex justify-between items-center border-b border-slate-400/20">
+                <div class="flex items-center gap-2">
+                    <button onclick="closeAllOverlays()" class="text-slate-700 text-sm font-bold">←</button>
+                    <div class="w-7 h-7 rounded-xl bg-yellow-400 flex items-center justify-center font-extrabold text-[11px] text-slate-900">Talk</div>
+                    <div>
+                        <p class="text-xs font-bold text-slate-900">스마트인재개발원 출결</p>
+                        <p class="text-[10px] text-slate-600">공식 알림톡 채널</p>
+                    </div>
+                </div>
+                <button onclick="skipStage2()" class="text-[11px] bg-white/80 hover:bg-white text-slate-700 font-bold px-2.5 py-1 rounded-full">
+                    건너뛰기(→)
+                </button>
+            </div>
+
+            <div class="flex-1 p-4 overflow-y-auto space-y-3">
+                <div class="text-center">
+                    <span class="text-[10px] bg-slate-700/20 text-slate-800 px-2.5 py-0.5 rounded-full">오늘</span>
+                </div>
+
+                <div class="flex items-end gap-1.5">
+                    <div class="w-8 h-8 rounded-xl bg-slate-900 text-yellow-400 flex items-center justify-center font-bold text-xs shrink-0">KDT</div>
+                    <div class="max-w-[260px] bg-white rounded-2xl overflow-hidden shadow-md border border-slate-200">
+                        <div class="bg-yellow-300 px-3.5 py-1.5 flex justify-between items-center">
+                            <span class="text-[11px] font-extrabold text-slate-900">알림톡 도착</span>
+                            <span class="text-[10px] font-bold text-slate-700">kakao</span>
+                        </div>
+                        <div class="p-3.5 text-xs space-y-2">
+                            <p id="alimtalk-title" class="font-bold text-slate-900">[스마트인재개발원] 퇴실 인증 알림</p>
+                            <p id="alimtalk-body" class="text-slate-700 leading-relaxed whitespace-pre-line"></p>
+                            <button onclick="goFromAlimtalkToQr()" class="w-full mt-2 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-extrabold text-xs transition shadow-sm">
+                                QR 인증하러 가기
+                            </button>
+                        </div>
+                    </div>
+                    <span id="alimtalk-time" class="text-[10px] text-slate-700 shrink-0">17:55</span>
+                </div>
+            </div>
+
+            <div class="p-3 bg-white/80 text-center">
+                <p id="alimtalk-footer-note" class="text-[11px] text-slate-500">알림톡을 확인하지 않으면 17:58에 출결 앱 알람이 한 번 더 울림</p>
+            </div>
+        </div>
+
+        <!-- 3단계: 출결 앱 전체 화면 알람 -->
+        <div id="overlay-stage-3" class="hidden absolute inset-0 bg-gradient-to-br from-rose-700 via-red-600 to-orange-600 text-white z-40 flex flex-col justify-between p-6 animate-alarm-border">
+            <div class="flex justify-between items-center">
+                <span class="text-xs font-bold bg-black/25 px-3 py-1 rounded-full">KDT 스마트출결 긴급 알람</span>
+                <button onclick="completeQrFromAlarm()" class="text-[11px] bg-white/20 hover:bg-white/30 text-white font-bold px-2.5 py-1 rounded-full">
+                    건너뛰기(→)
+                </button>
+            </div>
+
+            <div class="text-center space-y-4 my-auto">
+                <div class="text-6xl inline-block animate-bell-ring">⏰</div>
+                <h2 id="alarm-main-title" class="text-2xl font-extrabold tracking-tight">퇴실 QR 인증 전입니다</h2>
+                <div class="bg-black/25 rounded-2xl py-3 px-6 inline-block">
+                    <p class="text-[11px] text-amber-200 font-semibold">인증 마감까지 남은 시간</p>
+                    <p id="alarm-countdown" class="text-4xl font-extrabold font-mono tracking-wider mt-0.5">04:59</p>
+                </div>
+                <p class="text-xs text-amber-100 font-medium">출결은 나중에 고칠 수 없어요 (운영규정 제34조)</p>
+            </div>
+
+            <div class="space-y-2.5 pb-2">
+                <button onclick="completeQrFromAlarm()" class="w-full py-3.5 rounded-2xl bg-white hover:bg-amber-50 text-rose-700 font-extrabold text-sm shadow-lg transition">
+                    📷 지금 QR 찍기
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="cannotScanQr()" class="py-2.5 px-2 rounded-xl bg-black/30 hover:bg-black/40 text-white text-[11px] font-semibold leading-tight">
+                        인증이 안 돼요<br><span class="text-[10px] text-amber-200">(카드 분실·단말기 고장)</span>
+                    </button>
+                    <button onclick="snoozeAlarm1Min()" class="py-2.5 px-2 rounded-xl bg-black/30 hover:bg-black/40 text-white text-[11px] font-semibold">
+                        1분 뒤 다시 알림
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4단계: QR 인증 완료 화면 -->
+        <div id="overlay-stage-done" class="hidden absolute inset-0 bg-emerald-600 text-white z-40 flex flex-col justify-between p-6 text-center">
+            <div class="pt-6">
+                <span class="text-xs font-bold bg-black/20 px-3 py-1 rounded-full">KDT 스마트출결</span>
+            </div>
+
+            <div class="space-y-3 my-auto">
+                <div class="w-20 h-20 rounded-full bg-white text-emerald-600 flex items-center justify-center text-4xl font-extrabold mx-auto shadow-lg">✓</div>
+                <h2 id="done-title" class="text-2xl font-extrabold">퇴실 인증 완료 18:00</h2>
+                <p id="done-subtitle" class="text-xs text-emerald-100">정상 출결 처리되었습니다.</p>
+            </div>
+
+            <div class="space-y-3 pb-3">
+                <p class="text-[11px] text-emerald-100 bg-black/20 rounded-xl py-2.5 px-3">
+                    담임 화면: 미인증 학생 목록에서 자동으로 빠짐 – 담임은 확인만
+                </p>
+                <button onclick="finishAndReturnHome()" class="w-full py-3 rounded-xl bg-white text-emerald-700 font-bold text-xs shadow">
+                    홈 화면으로 돌아가기
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const students = [
+            {"학번":"KDT2026_01","이름":"김민준","거주지":"서구","연락처":"010-0000-0001","단위기간_일수":20,"실출석일":16,"결석":3,"지각":2,"조퇴":1,"외출":0,"환산결석":4,"잔여_지각조퇴누적":0,"출석률(%)":80.0,"추가결석_가능일수":0,"QR미인증_누적":0,"상태등급":"주의","표시기준":"추가 결석 가능 0일 (장려금 80% 기준)"},
+            {"학번":"KDT2026_02","이름":"박서연","거주지":"동구","연락처":"010-0000-0002","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":3,"상태등급":"정상","표시기준":"QR 미인증 누적 3회 (인증 시간 안내 필요)"},
+            {"학번":"KDT2026_03","이름":"이도현","거주지":"광산구","연락처":"010-0000-0003","단위기간_일수":20,"실출석일":19,"결석":1,"지각":2,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":2,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":1,"상태등급":"주의","표시기준":"지각·조퇴 누적 2회 (1회 더 지각하면 결석 1일)"},
+            {"학번":"KDT2026_04","이름":"최지우","거주지":"광산구","연락처":"010-0000-0004","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_05","이름":"정하준","거주지":"광산구","연락처":"010-0000-0005","단위기간_일수":20,"실출석일":19,"결석":0,"지각":3,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_06","이름":"강서윤","거주지":"북구","연락처":"010-0000-0006","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_07","이름":"조민서","거주지":"북구","연락처":"010-0000-0007","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_08","이름":"윤지호","거주지":"서구","연락처":"010-0000-0008","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_09","이름":"장하은","거주지":"동구","연락처":"010-0000-0009","단위기간_일수":20,"실출석일":18,"결석":2,"지각":1,"조퇴":0,"외출":0,"환산결석":2,"잔여_지각조퇴누적":1,"출석률(%)":90.0,"추가결석_가능일수":2,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_10","이름":"임주원","거주지":"서구","연락처":"010-0000-0010","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_11","이름":"한지아","거주지":"광산구","연락처":"010-0000-0011","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_12","이름":"오시우","거주지":"광산구","연락처":"010-0000-0012","단위기간_일수":20,"실출석일":18,"결석":1,"지각":2,"조퇴":0,"외출":1,"환산결석":2,"잔여_지각조퇴누적":0,"출석률(%)":90.0,"추가결석_가능일수":2,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_13","이름":"서예준","거주지":"북구","연락처":"010-0000-0013","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_14","이름":"신채원","거주지":"서구","연락처":"010-0000-0014","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_15","이름":"권우진","거주지":"동구","연락처":"010-0000-0015","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_16","이름":"황수빈","거주지":"광산구","연락처":"010-0000-0016","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_17","이름":"안유준","거주지":"광산구","연락처":"010-0000-0017","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_18","이름":"송지민","거주지":"광산구","연락처":"010-0000-0018","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_19","이름":"전선우","거주지":"광산구","연락처":"010-0000-0019","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_20","이름":"홍서아","거주지":"북구","연락처":"010-0000-0020","단위기간_일수":20,"실출석일":20,"결석":0,"지각":1,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_21","이름":"유현우","거주지":"북구","연락처":"010-0000-0021","단위기간_일수":20,"실출석일":20,"결석":0,"지각":1,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_22","이름":"고다은","거주지":"북구","연락처":"010-0000-0022","단위기간_일수":20,"실출석일":19,"결석":1,"지각":1,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":1,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_23","이름":"문준서","거주지":"북구","연락처":"010-0000-0023","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_24","이름":"양소율","거주지":"북구","연락처":"010-0000-0024","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"}
+        ];
+
+        let currentStudent = students[0];
+        let alertChannel = 'both';
+        let alertMinutes = 5;
+        let currentFlowMode = '퇴실';
+        let isMuted = false;
+        let stage1AutoTimer = null;
+        let stage3TransitionTimer = null;
+        let countdownInterval = null;
+        let countdownSeconds = 299;
+
+        function playChimeSound() {
+            if (isMuted) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                [880, 1174.66].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.12);
+                    gain.gain.setValueAtTime(0.14, now + i * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.12);
+                    osc.stop(now + i * 0.12 + 0.26);
+                });
+            } catch (e) {}
+        }
+
+        function playAlarmBeepSound() {
+            if (isMuted) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                [0, 0.22, 0.44].forEach(offset => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(980, now + offset);
+                    gain.gain.setValueAtTime(0.18, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.17);
+                });
+            } catch (e) {}
+        }
+
+        function triggerPhoneShake() {
+            const frame = document.getElementById('phone-frame');
+            frame.classList.remove('animate-phone-shake');
+            void frame.offsetWidth;
+            frame.classList.add('animate-phone-shake');
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const btn = document.getElementById('mute-toggle-btn');
+            btn.innerText = isMuted ? '🔇 소리 OFF' : '🔊 소리 ON';
+        }
+
+        function switchStudent(name) {
+            const found = students.find(s => s['이름'] === name);
+            if (found) {
+                currentStudent = found;
+                renderStudentApp();
+                showAppToast(`${name} 훈련생 화면으로 전환되었습니다.`);
+            }
+        }
+
+        function renderStudentApp() {
+            const s = currentStudent;
+            document.getElementById('app-user-title').innerText = `${s['이름']} 훈련생님`;
+            document.getElementById('app-status-pill').innerText = s['상태등급'];
+            document.getElementById('stat-rate').innerText = `${s['출석률(%)']}%`;
+            document.getElementById('stat-remain').innerText = `${s['추가결석_가능일수']}일`;
+            document.getElementById('stat-penalty').innerText = `${s['잔여_지각조퇴누적']}/3회`;
+            document.getElementById('stat-bar').style.width = `${Math.min(100, s['출석률(%)'])}%`;
+
+            document.getElementById('cnt-absent').innerText = s['결석'];
+            document.getElementById('cnt-late').innerText = s['지각'];
+            document.getElementById('cnt-early').innerText = s['조퇴'];
+            document.getElementById('cnt-qr').innerText = s['QR미인증_누적'];
+
+            const ctaWrap = document.getElementById('counseling-cta-wrap');
+            let nudge = '';
+
+            if (s['추가결석_가능일수'] === 0 || s['표시기준'].includes('추가 결석 가능 0일')) {
+                nudge = `현재 출석률은 ${s['출석률(%)']}%, 추가 결석 가능 일수는 ${s['추가결석_가능일수']}일입니다. 지각·조퇴·외출 3회는 결석 1일로 환산돼요.`;
+                ctaWrap.classList.add('hidden');
+            } else if (s['QR미인증_누적'] >= 2 || s['표시기준'].includes('QR 미인증 누적')) {
+                nudge = `이번 단위기간 QR 미인증이 ${s['QR미인증_누적']}회 있었어요. 출결은 나중에 고칠 수 없으니 입·퇴실 인증 시간을 꼭 지켜 주세요. 카드 분실·단말기 고장이었다면 '사유 제출' 탭에 남겨 주세요.`;
+                ctaWrap.classList.add('hidden');
+            } else {
+                nudge = `현재 출석률 ${s['출석률(%)']}%, 지각·조퇴 누적 ${s['잔여_지각조퇴누적']}/3회입니다.`;
+                ctaWrap.classList.remove('hidden');
+            }
+            document.getElementById('nudge-text').innerText = nudge;
+        }
+
+        function requestCounseling() {
+            showAppToast('🙋 담임 선생님께 상담 신청이 전달되었습니다.');
+        }
+
+        function switchTab(tab) {
+            ['home', 'chat', 'fix'].forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    el.classList.remove('hidden');
+                    if (t === 'chat') el.classList.add('flex');
+                    nav.classList.remove('text-slate-400', 'font-medium');
+                    nav.classList.add('text-blue-600', 'font-bold');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                    nav.classList.remove('text-blue-600', 'font-bold');
+                    nav.classList.add('text-slate-400', 'font-medium');
+                }
+            });
+        }
+
+        function setAlertChannel(ch) {
+            alertChannel = ch;
+            ['kakao', 'app', 'both'].forEach(key => {
+                const btn = document.getElementById(`ch-btn-${key}`);
+                if (!btn) return;
+                if (key === ch) {
+                    btn.className = 'py-1.5 rounded-lg text-xs font-bold border border-blue-600 bg-blue-600 text-white';
+                } else {
+                    btn.className = 'py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600';
+                }
+            });
+        }
+
+        function setAlertMinutes(mins) {
+            alertMinutes = parseInt(mins, 10) || 5;
+        }
+
+        function simulateQrCheck(type) {
+            document.getElementById('qr-badge').className = 'text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold';
+            document.getElementById('qr-badge').innerText = `${type} 완료`;
+            document.getElementById('qr-guide').innerText = `${type} QR 인증이 정상 처리되었습니다.`;
+            showAppToast(`✅ ${type} QR 체크가 완료되었습니다!`);
+        }
+
+        function simulateExitReminder() {
+            document.getElementById('qr-badge').className = 'text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold';
+            document.getElementById('qr-badge').innerText = '퇴실 인증 전';
+            document.getElementById('qr-guide').innerText = '퇴실 인증까지 5분 남았어요. 지금 QR을 찍어 주세요. (출결은 나중에 고칠 수 없어요)';
+            showAppToast('⏰ 퇴실 5분 전 알림이 도착했습니다');
+            setTimeout(() => {
+                startQrReminderFlow('퇴실');
+            }, 350);
+        }
+
+        function clearFlowTimers() {
+            if (stage1AutoTimer) { clearTimeout(stage1AutoTimer); stage1AutoTimer = null; }
+            if (stage3TransitionTimer) { clearTimeout(stage3TransitionTimer); stage3TransitionTimer = null; }
+            if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+        }
+
+        function closeAllOverlays() {
+            clearFlowTimers();
+            ['overlay-stage-1', 'overlay-stage-2', 'overlay-stage-3', 'overlay-stage-done'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+        }
+
+        function getTimeLabels(mode) {
+            if (mode === '입실') {
+                return {
+                    lockTime: alertMinutes === 5 ? '08:55' : (alertMinutes === 10 ? '08:50' : '08:45'),
+                    deadline: '09:00',
+                    followUpTime: '08:58'
+                };
+            }
+            return {
+                lockTime: alertMinutes === 5 ? '17:55' : (alertMinutes === 10 ? '17:50' : '17:45'),
+                deadline: '18:00',
+                followUpTime: '17:58'
+            };
+        }
+
+        function startQrReminderFlow(mode) {
+            closeAllOverlays();
+            currentFlowMode = mode;
+            const times = getTimeLabels(mode);
+
+            document.getElementById('lock-clock').innerText = times.lockTime;
+            const bannersEl = document.getElementById('lock-banners');
+            const hintEl = document.getElementById('lock-hint-text');
+
+            if (alertChannel === 'app') {
+                bannersEl.innerHTML = `
+                    <div onclick="openStage3Alarm()" class="cursor-pointer bg-white/95 text-slate-900 rounded-2xl p-3.5 shadow-xl animate-banner-drop border border-slate-200">
+                        <div class="flex justify-between items-center mb-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">QR</span>
+                                <span class="text-[11px] font-bold text-slate-700">KDT 스마트출결</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400">지금</span>
+                        </div>
+                        <p class="text-xs font-extrabold text-slate-900">[${mode} 인증 알람] ${mode} 인증까지 ${alertMinutes}분 남았어요.</p>
+                        <p class="text-[11px] text-slate-600 mt-0.5">출결은 나중에 고칠 수 없으니 지금 인증해 주세요.</p>
+                    </div>
+                `;
+                hintEl.innerText = '잠시 후 출결 앱 전체 화면 알람이 실행됩니다...';
+                document.getElementById('overlay-stage-1').classList.remove('hidden');
+                triggerPhoneShake();
+                playAlarmBeepSound();
+
+                stage1AutoTimer = setTimeout(() => {
+                    openStage3Alarm();
+                }, 1400);
+            } else {
+                bannersEl.innerHTML = `
+                    <div onclick="openStage2Alimtalk()" class="cursor-pointer bg-white/95 text-slate-900 rounded-2xl p-3.5 shadow-xl animate-banner-drop border border-slate-200">
+                        <div class="flex justify-between items-center mb-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-md bg-yellow-400 text-slate-900 text-[10px] font-extrabold flex items-center justify-center">●</span>
+                                <span class="text-[11px] font-bold text-slate-700">카카오톡</span>
+                            </div>
+                            <span class="text-[10px] text-slate-400">지금</span>
+                        </div>
+                        <p class="text-xs font-extrabold text-slate-900">스마트인재개발원 출결</p>
+                        <p class="text-[11px] text-slate-700 mt-0.5">[${mode} 인증 알림] ${mode} 인증까지 ${alertMinutes}분 남았어요.</p>
+                    </div>
+                `;
+                hintEl.innerText = alertChannel === 'both'
+                    ? '배너를 탭하면 알림톡을 확인합니다 (3초 미확인 시 앱 알람 자동 실행)'
+                    : '배너를 탭하면 알림톡 화면으로 이동합니다';
+                document.getElementById('overlay-stage-1').classList.remove('hidden');
+                triggerPhoneShake();
+                playChimeSound();
+
+                if (alertChannel === 'both') {
+                    stage1AutoTimer = setTimeout(() => {
+                        bannersEl.innerHTML += `
+                            <div onclick="openStage3Alarm()" class="cursor-pointer bg-rose-50 text-slate-900 rounded-2xl p-3.5 shadow-xl animate-banner-drop border-2 border-rose-500">
+                                <div class="flex justify-between items-center mb-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="w-5 h-5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">QR</span>
+                                        <span class="text-[11px] font-bold text-rose-700">KDT 스마트출결 · 마감 임박</span>
+                                    </div>
+                                    <span class="text-[10px] text-rose-500 font-bold">지금</span>
+                                </div>
+                                <p class="text-xs font-extrabold text-rose-900">마감 2분 전! 지금 바로 ${mode} QR을 찍어주세요.</p>
+                            </div>
+                        `;
+                        hintEl.innerText = '미확인 감지 → 출결 앱 전체 화면 알람으로 전환됩니다';
+                        triggerPhoneShake();
+                        playAlarmBeepSound();
+
+                        stage3TransitionTimer = setTimeout(() => {
+                            openStage3Alarm();
+                        }, 1300);
+                    }, 3000);
+                }
+            }
+        }
+
+        function openStage2Alimtalk() {
+            clearFlowTimers();
+            const times = getTimeLabels(currentFlowMode);
+            const studentName = currentStudent['이름'];
+
+            document.getElementById('alimtalk-title').innerText = `[스마트인재개발원] ${currentFlowMode} 인증 알림`;
+            document.getElementById('alimtalk-body').innerText =
+`${studentName} 훈련생님, 오늘 ${currentFlowMode} QR 인증이 아직 안 됐어요.
+▶ ${currentFlowMode} 인증 마감: ${times.deadline}
+▶ 출결은 나중에 고칠 수 없어요 (운영규정 제34조)`;
+            document.getElementById('alimtalk-time').innerText = times.lockTime;
+            document.getElementById('alimtalk-footer-note').innerText =
+                alertChannel === 'both'
+                    ? `알림톡을 확인하지 않으면 ${times.followUpTime}에 출결 앱 알람이 한 번 더 울림`
+                    : '카카오톡 알림톡 단독 알림 모드입니다';
+
+            document.getElementById('overlay-stage-1').classList.add('hidden');
+            document.getElementById('overlay-stage-2').classList.remove('hidden');
+        }
+
+        function skipStage2() {
+            if (alertChannel === 'kakao') {
+                goToNormalQrHome();
+            } else {
+                openStage3Alarm();
+            }
+        }
+
+        function goFromAlimtalkToQr() {
+            if (alertChannel === 'kakao') {
+                goToNormalQrHome();
+            } else {
+                openStage3Alarm();
+            }
+        }
+
+        function goToNormalQrHome() {
+            closeAllOverlays();
+            switchTab('home');
+            document.getElementById('qr-badge').className = 'text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold';
+            document.getElementById('qr-badge').innerText = `${currentFlowMode} 인증 대기`;
+            document.getElementById('qr-guide').innerText = `알림톡에서 이동했습니다. 아래 버튼으로 ${currentFlowMode} QR 체크를 완료해 주세요.`;
+            const card = document.getElementById('qr-home-card');
+            card.classList.add('ring-2', 'ring-blue-500');
+            setTimeout(() => card.classList.remove('ring-2', 'ring-blue-500'), 2500);
+            showAppToast(`📱 ${currentFlowMode} QR 인증 화면으로 이동했습니다.`);
+        }
+
+        function openStage3Alarm() {
+            clearFlowTimers();
+            document.getElementById('overlay-stage-1').classList.add('hidden');
+            document.getElementById('overlay-stage-2').classList.add('hidden');
+
+            document.getElementById('alarm-main-title').innerText = `${currentFlowMode} QR 인증 전입니다`;
+            countdownSeconds = alertMinutes * 60 - 1;
+            updateCountdownDisplay();
+
+            document.getElementById('overlay-stage-3').classList.remove('hidden');
+            triggerPhoneShake();
+            playAlarmBeepSound();
+
+            countdownInterval = setInterval(() => {
+                if (countdownSeconds > 0) {
+                    countdownSeconds--;
+                    updateCountdownDisplay();
+                }
+            }, 1000);
+        }
+
+        function updateCountdownDisplay() {
+            const mins = String(Math.floor(countdownSeconds / 60)).padStart(2, '0');
+            const secs = String(countdownSeconds % 60).padStart(2, '0');
+            document.getElementById('alarm-countdown').innerText = `${mins}:${secs}`;
+        }
+
+        function snoozeAlarm1Min() {
+            clearFlowTimers();
+            document.getElementById('overlay-stage-3').classList.add('hidden');
+            showAppToast('⏱️ 1분 뒤 다시 알람이 울립니다 (시연 즉시 재울림)');
+            setTimeout(() => {
+                openStage3Alarm();
+            }, 900);
+        }
+
+        function cannotScanQr() {
+            closeAllOverlays();
+            switchTab('fix');
+            document.getElementById('fix-type').value = 'QR 인증 실패 사유';
+            document.getElementById('fix-memo').focus();
+            showAppToast('📝 사유 제출 탭으로 이동했습니다. 상세 사유를 입력해 주세요.');
+        }
+
+        function completeQrFromAlarm() {
+            clearFlowTimers();
+            const times = getTimeLabels(currentFlowMode);
+            document.getElementById('overlay-stage-3').classList.add('hidden');
+            document.getElementById('done-title').innerText = `${currentFlowMode} 인증 완료 ${times.deadline}`;
+            document.getElementById('done-subtitle').innerText = `${currentStudent['이름']} 훈련생님, ${currentFlowMode} QR 인증이 완료되었습니다.`;
+            document.getElementById('overlay-stage-done').classList.remove('hidden');
+            playChimeSound();
+        }
+
+        function finishAndReturnHome() {
+            closeAllOverlays();
+            switchTab('home');
+            document.getElementById('qr-badge').className = 'text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold';
+            document.getElementById('qr-badge').innerText = `${currentFlowMode} 완료`;
+            document.getElementById('qr-guide').innerText = `${currentFlowMode} QR 인증이 정상 처리되었습니다.`;
+        }
+
+        function mobileSelectFaq(q) {
+            const log = document.getElementById('mobile-chat-log');
+            log.innerHTML += `<div class="text-right"><span class="inline-block bg-blue-600 text-white px-3 py-2 rounded-2xl rounded-tr-none text-left">${q}</span></div>`;
+
+            let ans = '';
+            if (q.includes('지각')) {
+                ans = "📌 <b>지각·조퇴·외출 환산 규정:</b><br>지각, 조퇴, 외출은 종류와 무관하게 <b>누적 3회당 결석 1일</b>로 환산됩니다. (예: 지각 2회 + 조퇴 1회 = 결석 1일)<br><span class='text-[11px] text-blue-700 font-semibold block mt-1'>근거: 운영규정 제34조②</span>";
+            } else if (q.includes('병원')) {
+                ans = "🏥 <b>공가 출석 인정 안내:</b><br>출석 인정 사유는 운영규정 별표 3에 정해져 있어요. 해당 여부는 담임 선생님이 확인해 드려요. 사유 제출 탭에 남겨 주세요.";
+            } else if (q.includes('장려금') || q.includes('80%')) {
+                ans = "💰 <b>훈련장려금 및 수료 기준:</b><br>단위기간(1개월) 소정출석일의 <b>80% 이상</b> 출석 시 훈련장려금이 지급되며, 전체 과정 출석률 80% 이상이어야 최종 수료가 인정됩니다.<br><span class='text-[11px] text-blue-700 font-semibold block mt-1'>근거: 운영규정 제49조① / 운영규정 제38조①</span>";
+            } else if (q.includes('확인서')) {
+                ans = "📄 <b>기관 서류 안내:</b><br>기관 안내문 기준으로 답변합니다. (시연용: 행정실 문의 안내)";
+            }
+
+            setTimeout(() => {
+                log.innerHTML += `<div class="bg-white p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-700 leading-relaxed">${ans}</div>`;
+                log.scrollTop = log.scrollHeight;
+            }, 200);
+        }
+
+        function submitFixRequest() {
+            const type = document.getElementById('fix-type').value;
+            const memo = document.getElementById('fix-memo').value.trim() || '사유 제출';
+            const hist = document.getElementById('fix-history');
+            hist.innerHTML += `
+                <div class="bg-white p-3 rounded-xl border border-blue-200 text-xs flex justify-between items-center">
+                    <div>
+                        <p class="font-semibold text-slate-800">${type}</p>
+                        <p class="text-[11px] text-slate-500">${memo}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-[11px] font-semibold">제출 완료</span>
+                </div>
+            `;
+            document.getElementById('fix-memo').value = '';
+            showAppToast('📩 사유가 담임 선생님께 전달되었습니다');
+        }
+
+        function showAppToast(msg) {
+            const t = document.getElementById('app-toast');
+            t.innerText = msg;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 2400);
+        }
+
+        renderStudentApp();
+    </script>
+</body>
+</html>

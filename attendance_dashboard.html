@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 출결 관리 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        /* 1. 귀여운 테마 (Cute) */
+        body.theme-cute {
+            background: linear-gradient(135deg, #fff5f8 0%, #f5f3ff 100%);
+            color: #4a2c40;
+        }
+        body.theme-cute .theme-header {
+            background: linear-gradient(90deg, #ff85b3 0%, #b388eb 100%);
+            color: #ffffff;
+        }
+        body.theme-cute .theme-card {
+            background-color: rgba(255, 255, 255, 0.92);
+            border-color: #fbcfe8 !important;
+            border-radius: 1.25rem;
+            box-shadow: 0 8px 24px -6px rgba(244, 114, 182, 0.18);
+        }
+        body.theme-cute .theme-subbox {
+            background-color: #fdf2f8 !important;
+            border-color: #fbcfe8 !important;
+        }
+        body.theme-cute .theme-table-head {
+            background-color: #fce7f3 !important;
+            color: #831843 !important;
+        }
+
+        /* 2. 해킹 모드 (Hacker) */
+        body.theme-hacker {
+            background-color: #050a07;
+            color: #86efac;
+            font-family: 'JetBrains Mono', 'Pretendard', monospace;
+        }
+        body.theme-hacker .theme-header {
+            background-color: #07130c;
+            color: #4ade80;
+            border-bottom: 1px solid #166534;
+        }
+        body.theme-hacker .theme-card {
+            background-color: #0b1610;
+            border-color: #15803d !important;
+            color: #bbf7d0;
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.08);
+        }
+        body.theme-hacker .theme-subbox,
+        body.theme-hacker textarea,
+        body.theme-hacker table td {
+            background-color: #07120c !important;
+            border-color: #14532d !important;
+            color: #86efac !important;
+        }
+        body.theme-hacker .theme-table-head {
+            background-color: #0d2116 !important;
+            color: #4ade80 !important;
+        }
+        body.theme-hacker .text-slate-800,
+        body.theme-hacker .text-slate-900,
+        body.theme-hacker .text-gray-800,
+        body.theme-hacker .text-gray-700 {
+            color: #dcfce7 !important;
+        }
+        body.theme-hacker .text-gray-500,
+        body.theme-hacker .text-gray-400,
+        body.theme-hacker .text-slate-500 {
+            color: #4ade8099 !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 상단 헤더 -->
+    <header class="theme-header bg-slate-900 text-white px-6 py-4 shadow-md flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center space-x-3">
+            <a href="./index.html" class="text-xs opacity-80 hover:opacity-100 underline-offset-2 hover:underline">← 첫 화면</a>
+            <span id="header-badge" class="bg-blue-500 text-white text-xs font-bold px-2.5 py-1 rounded">KDT AX 관리</span>
+            <h1 id="header-title" class="text-xl font-bold tracking-tight">AI 출결 관리 대시보드</h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <!-- 테마 선택기 -->
+            <div class="flex items-center bg-black/20 p-1 rounded-xl border border-white/15 text-xs">
+                <span class="px-2 opacity-80 hidden sm:inline">테마</span>
+                <button id="theme-btn-default" onclick="setTheme('default')" class="px-2.5 py-1 rounded-lg font-semibold transition">일반 심플</button>
+                <button id="theme-btn-cute" onclick="setTheme('cute')" class="px-2.5 py-1 rounded-lg font-semibold transition">🌸 귀여운</button>
+                <button id="theme-btn-hacker" onclick="setTheme('hacker')" class="px-2.5 py-1 rounded-lg font-semibold transition">💻 해킹 모드</button>
+            </div>
+
+            <span class="text-xs opacity-80 mr-1 hidden md:inline">기준일: 2026-12-11 (단위기간 20일)</span>
+            <button onclick="copyReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition shadow">
+                📋 일일 출결 요약 복사
+            </button>
+            <button onclick="openWeeklyStatsModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition shadow">
+                📊 주간 지각·결석 통계
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main class="max-w-7xl mx-auto p-6 space-y-6">
+
+        <!-- KPI 요약 카드 4개 -->
+        <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="theme-card bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-sm text-gray-500 font-medium">전체 재적 인원</p>
+                <p class="text-3xl font-bold text-slate-800 mt-1" id="kpi-total">24명</p>
+                <p class="text-xs text-gray-400 mt-2">광주 5개 구 통학 훈련생</p>
+            </div>
+            <div class="theme-card bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-sm text-gray-500 font-medium">반 평균 출석률</p>
+                <p class="text-3xl font-bold text-blue-600 mt-1" id="kpi-avg">0%</p>
+                <p class="text-xs text-emerald-600 mt-2">수료·장려금 기준(80%) 상회</p>
+            </div>
+            <div class="theme-card bg-white p-5 rounded-xl shadow-sm border-l-4 border-rose-500">
+                <p class="text-sm text-gray-500 font-medium">주의 표시 학생</p>
+                <p class="text-3xl font-bold text-rose-600 mt-1" id="kpi-alert">0명</p>
+                <p class="text-xs text-rose-500 mt-2">기준: 추가 결석 가능 0일 또는 지각·조퇴 누적 2회</p>
+            </div>
+            <div class="theme-card bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
+                <p class="text-sm text-gray-500 font-medium">QR 미인증 누적 2회 이상</p>
+                <p class="text-3xl font-bold text-amber-600 mt-1" id="kpi-qr">0명</p>
+                <p class="text-xs text-amber-600 mt-2">입·퇴실 인증 시간 전 알림 대상</p>
+            </div>
+        </section>
+
+        <!-- 하단 2단 레이아웃 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- 좌측 (2/3): 학생 출결 현황 테이블 -->
+            <section class="theme-card lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col">
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                    <h2 id="table-heading" class="text-lg font-bold text-slate-800">📋 훈련생 실시간 출결 및 표시 기준 현황</h2>
+                    <div class="space-x-1">
+                        <button id="filter-ALL" onclick="filterTable('ALL')" class="filter-btn bg-slate-800 text-white text-xs px-3 py-1.5 rounded-md font-medium">전체 (24)</button>
+                        <button id="filter-ALERT" onclick="filterTable('ALERT')" class="filter-btn bg-gray-100 text-gray-700 hover:bg-rose-100 text-xs px-3 py-1.5 rounded-md font-medium">🚨 주의 표시만</button>
+                        <button id="filter-QR" onclick="filterTable('QR')" class="filter-btn bg-gray-100 text-gray-700 hover:bg-amber-100 text-xs px-3 py-1.5 rounded-md font-medium">📱 QR 미인증</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto overflow-y-auto max-h-[680px]">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead class="theme-table-head bg-gray-50 text-gray-600 sticky top-0 border-b">
+                            <tr>
+                                <th class="py-2.5 px-3">이름 (거주지)</th>
+                                <th class="py-2.5 px-2 text-center">결석/지각/조퇴</th>
+                                <th class="py-2.5 px-2 text-center">환산결석</th>
+                                <th class="py-2.5 px-2 text-center">출석률</th>
+                                <th class="py-2.5 px-2 text-center">QR미인증</th>
+                                <th class="py-2.5 px-2 text-center">상태</th>
+                                <th class="py-2.5 px-3 text-right">안내 액션</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-tbody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 우측 (1/3): 학생 안내 알림 + 챗봇 + 사유함 -->
+            <section class="space-y-6">
+
+                <!-- 1. 학생 안내 알림 (카카오톡) -->
+                <div class="theme-card bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <h3 class="font-bold text-slate-800">💬 학생 안내 알림 (카카오톡)</h3>
+                        <span id="target-badge" class="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-semibold">수신자: 김민준</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mb-2.5 leading-snug">
+                        QR 미인증 알림은 담임이 보내지 않아도 인증 시간 전 카카오톡 알림톡 + 앱 알람으로 자동 발송
+                    </p>
+                    <textarea id="msg-box" rows="6" class="w-full text-xs leading-relaxed p-3 bg-yellow-50/70 border border-yellow-200 rounded-lg focus:outline-none text-gray-700"></textarea>
+                    <div id="msg-notice-box" class="theme-subbox hidden w-full text-xs leading-relaxed p-3 bg-gray-100 border border-gray-200 rounded-lg text-gray-500"></div>
+                    <div class="mt-3 flex justify-between items-center">
+                        <span class="text-[11px] text-gray-400">* 주의 학생 자동 연락 없음 (설문 S5)</span>
+                        <button id="send-msg-btn" onclick="sendMessage()" class="bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition">
+                            카카오톡 알림 발송
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. AI 출결·기관 안내 챗봇 -->
+                <div class="theme-card bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-col">
+                    <h3 class="font-bold text-slate-800 mb-1">🤖 AI 출결·기관 안내 챗봇</h3>
+                    <p class="text-xs text-gray-400 mb-3">반복 문의는 챗봇이 답하고, 판단이 필요한 문의는 담임에게 넘김</p>
+
+                    <div id="chat-window" class="theme-subbox bg-slate-50 rounded-lg p-3 h-44 overflow-y-auto space-y-2 text-xs border border-gray-100 mb-3">
+                        <div class="theme-card bg-white p-2.5 rounded-lg shadow-sm border border-gray-100 text-gray-700 leading-relaxed">
+                            안녕하세요! 스마트인재개발원 안내 챗봇입니다. <b>지각 환산, 공가 증빙, 훈련장려금(80%) 기준</b>은 물론 <b>시간표·서류·시설 같은 기관 문의</b>도 가능합니다. 아래 자주 하는 질문을 선택해 주세요!
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <p class="text-[11px] font-semibold text-gray-500">자주 하는 질문 선택</p>
+                        <div class="grid grid-cols-1 gap-1.5">
+                            <button onclick="selectFaq('지각 3번이면 어떻게 되나요?')" class="theme-subbox text-left text-xs bg-blue-50/80 hover:bg-blue-100 border border-blue-100 text-blue-800 px-3 py-2 rounded-lg font-medium transition flex justify-between items-center">
+                                <span>Q. 지각 3번이면 어떻게 되나요?</span>
+                                <span class="text-[10px] opacity-70">선택 →</span>
+                            </button>
+                            <button onclick="selectFaq('병원 가면 출석 인정되나요?')" class="theme-subbox text-left text-xs bg-blue-50/80 hover:bg-blue-100 border border-blue-100 text-blue-800 px-3 py-2 rounded-lg font-medium transition flex justify-between items-center">
+                                <span>Q. 병원 가면 출석 인정되나요?</span>
+                                <span class="text-[10px] opacity-70">선택 →</span>
+                            </button>
+                            <button onclick="selectFaq('훈련장려금·수료 80% 기준이 뭐예요?')" class="theme-subbox text-left text-xs bg-blue-50/80 hover:bg-blue-100 border border-blue-100 text-blue-800 px-3 py-2 rounded-lg font-medium transition flex justify-between items-center">
+                                <span>Q. 훈련장려금·수료 80% 기준이 뭐예요?</span>
+                                <span class="text-[10px] opacity-70">선택 →</span>
+                            </button>
+                            <button onclick="selectFaq('훈련 참여 확인서는 어디서?')" class="theme-subbox text-left text-xs bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 px-3 py-2 rounded-lg font-medium transition flex justify-between items-center">
+                                <span>Q. 훈련 참여 확인서는 어디서?</span>
+                                <span class="text-[10px] opacity-70">선택 →</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 학생 제출 사유·예외 문의함 -->
+                <div class="theme-card bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800">📥 학생 제출 사유·예외 문의함</h3>
+                        <span id="inbox-count-badge" class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">3건</span>
+                    </div>
+                    <div id="reason-inbox-list" class="space-y-2.5 text-xs"></div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- 모달 1: 출석입력요청대장 초안 보기 -->
+    <div id="request-draft-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+        <div class="theme-card bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4">
+            <div class="flex justify-between items-start border-b pb-3">
+                <div>
+                    <span class="text-[11px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded">국민내일배움카드 운영규정 제34조⑤ 별지 제18호서식</span>
+                    <h3 class="text-lg font-bold text-slate-900 mt-1">출석입력요청대장 (초안)</h3>
+                </div>
+                <button onclick="closeModal('request-draft-modal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">✕</button>
+            </div>
+
+            <div class="border border-gray-300 rounded-lg overflow-hidden text-xs">
+                <table class="w-full border-collapse">
+                    <tr class="border-b border-gray-200">
+                        <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 w-28 text-gray-600 font-semibold border-r">훈련과정명</th>
+                        <td class="px-3 py-2.5 text-slate-800">스마트인재개발원 KDT AI 서비스 개발 과정</td>
+                    </tr>
+                    <tr class="border-b border-gray-200">
+                        <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">훈련생 성명</th>
+                        <td class="px-3 py-2.5 font-bold text-slate-900" id="draft-student-name">박서연 (KDT2026_02)</td>
+                    </tr>
+                    <tr class="border-b border-gray-200">
+                        <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">요청 일자</th>
+                        <td class="px-3 py-2.5 text-slate-800" id="draft-date">2026-12-11 (퇴실 18:00)</td>
+                    </tr>
+                    <tr class="border-b border-gray-200">
+                        <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">요청 사유</th>
+                        <td class="px-3 py-2.5 text-slate-800" id="draft-reason">단말기 오류로 퇴실 QR이 안 찍힘 (운영규정 제34조④ 해당)</td>
+                    </tr>
+                    <tr>
+                        <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">증빙 첨부란</th>
+                        <td class="px-3 py-2.5 text-slate-600">
+                            <div class="theme-subbox border border-dashed border-gray-300 rounded p-2 bg-slate-50">
+                                [첨부] 단말기 오류 화면 캡처 / 훈련기관 확인서 (관할 고용노동관서 제출용)
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <p class="text-[11px] text-gray-500 leading-relaxed">
+                ※ 운영규정 제34조④⑥에 따라 카드 분실·단말기 고장 등 정해진 사유만 다음날까지 출석입력 요청이 가능하며, 최종 처리는 관할 노동관서에서 진행합니다.
+            </p>
+
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="copyDraftText()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">초안 내용 복사</button>
+                <button onclick="closeModal('request-draft-modal')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold px-4 py-2 rounded-lg">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 2: 주간 지각·결석 통계 -->
+    <div id="weekly-stats-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+        <div class="theme-card bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-5">
+            <div class="flex justify-between items-start border-b pb-3">
+                <div>
+                    <span class="text-[11px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">단위기간(20일) 기준 데이터 자동 집계</span>
+                    <h3 class="text-lg font-bold text-slate-900 mt-1">📊 주간 지각·결석 및 출석률 구간 통계</h3>
+                </div>
+                <button onclick="closeModal('weekly-stats-modal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">✕</button>
+            </div>
+
+            <div>
+                <p class="text-xs font-bold text-gray-600 mb-2">1. 전체 재적생(24명) 누적 근태 합계</p>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="theme-subbox bg-rose-50 border border-rose-100 rounded-xl p-3">
+                        <span class="text-xs text-rose-600 block">결석 합계</span>
+                        <b id="stat-sum-absent" class="text-2xl text-rose-700">0일</b>
+                    </div>
+                    <div class="theme-subbox bg-amber-50 border border-amber-100 rounded-xl p-3">
+                        <span class="text-xs text-amber-700 block">지각 합계</span>
+                        <b id="stat-sum-late" class="text-2xl text-amber-800">0회</b>
+                    </div>
+                    <div class="theme-subbox bg-blue-50 border border-blue-100 rounded-xl p-3">
+                        <span class="text-xs text-blue-600 block">조퇴 합계</span>
+                        <b id="stat-sum-early" class="text-2xl text-blue-700">0회</b>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <p class="text-xs font-bold text-gray-600">2. 출석률 구간별 인원 분포</p>
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-semibold text-rose-700">80% 이하 (추가 결석 여유 0일)</span>
+                        <span id="band-low-label" class="font-bold text-rose-700">0명</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden">
+                        <div id="band-low-bar" class="bg-rose-500 h-full rounded-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-semibold text-amber-700">80% 초과 ~ 90% 미만</span>
+                        <span id="band-mid-label" class="font-bold text-amber-700">0명</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden">
+                        <div id="band-mid-bar" class="bg-amber-500 h-full rounded-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-semibold text-emerald-700">90% 이상</span>
+                        <span id="band-high-label" class="font-bold text-emerald-700">0명</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden">
+                        <div id="band-high-bar" class="bg-emerald-500 h-full rounded-full transition-all" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+                <button onclick="closeModal('weekly-stats-modal')" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg hidden transition-opacity z-50"></div>
+
+    <script>
+        const students = [
+            {"학번":"KDT2026_01","이름":"김민준","거주지":"서구","연락처":"010-0000-0001","단위기간_일수":20,"실출석일":16,"결석":3,"지각":2,"조퇴":1,"외출":0,"환산결석":4,"잔여_지각조퇴누적":0,"출석률(%)":80.0,"추가결석_가능일수":0,"QR미인증_누적":0,"상태등급":"주의","표시기준":"추가 결석 가능 0일 (장려금 80% 기준)"},
+            {"학번":"KDT2026_02","이름":"박서연","거주지":"동구","연락처":"010-0000-0002","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":3,"상태등급":"정상","표시기준":"QR 미인증 누적 3회 (인증 시간 안내 필요)"},
+            {"학번":"KDT2026_03","이름":"이도현","거주지":"광산구","연락처":"010-0000-0003","단위기간_일수":20,"실출석일":19,"결석":1,"지각":2,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":2,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":1,"상태등급":"주의","표시기준":"지각·조퇴 누적 2회 (1회 더 지각하면 결석 1일)"},
+            {"학번":"KDT2026_04","이름":"최지우","거주지":"광산구","연락처":"010-0000-0004","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_05","이름":"정하준","거주지":"광산구","연락처":"010-0000-0005","단위기간_일수":20,"실출석일":19,"결석":0,"지각":3,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_06","이름":"강서윤","거주지":"북구","연락처":"010-0000-0006","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_07","이름":"조민서","거주지":"북구","연락처":"010-0000-0007","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_08","이름":"윤지호","거주지":"서구","연락처":"010-0000-0008","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_09","이름":"장하은","거주지":"동구","연락처":"010-0000-0009","단위기간_일수":20,"실출석일":18,"결석":2,"지각":1,"조퇴":0,"외출":0,"환산결석":2,"잔여_지각조퇴누적":1,"출석률(%)":90.0,"추가결석_가능일수":2,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_10","이름":"임주원","거주지":"서구","연락처":"010-0000-0010","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_11","이름":"한지아","거주지":"광산구","연락처":"010-0000-0011","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_12","이름":"오시우","거주지":"광산구","연락처":"010-0000-0012","단위기간_일수":20,"실출석일":18,"결석":1,"지각":2,"조퇴":0,"외출":1,"환산결석":2,"잔여_지각조퇴누적":0,"출석률(%)":90.0,"추가결석_가능일수":2,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_13","이름":"서예준","거주지":"북구","연락처":"010-0000-0013","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_14","이름":"신채원","거주지":"서구","연락처":"010-0000-0014","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_15","이름":"권우진","거주지":"동구","연락처":"010-0000-0015","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_16","이름":"황수빈","거주지":"광산구","연락처":"010-0000-0016","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_17","이름":"안유준","거주지":"광산구","연락처":"010-0000-0017","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_18","이름":"송지민","거주지":"광산구","연락처":"010-0000-0018","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_19","이름":"전선우","거주지":"광산구","연락처":"010-0000-0019","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_20","이름":"홍서아","거주지":"북구","연락처":"010-0000-0020","단위기간_일수":20,"실출석일":20,"결석":0,"지각":1,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":1,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_21","이름":"유현우","거주지":"북구","연락처":"010-0000-0021","단위기간_일수":20,"실출석일":20,"결석":0,"지각":1,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_22","이름":"고다은","거주지":"북구","연락처":"010-0000-0022","단위기간_일수":20,"실출석일":19,"결석":1,"지각":1,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":1,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_23","이름":"문준서","거주지":"북구","연락처":"010-0000-0023","단위기간_일수":20,"실출석일":19,"결석":1,"지각":0,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
+            {"학번":"KDT2026_24","이름":"양소율","거주지":"북구","연락처":"010-0000-0024","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"}
+        ];
+
+        const reasonInbox = [
+            {
+                sender: '박서연',
+                category: 'QR 퇴실 인증 실패',
+                content: '단말기 오류로 퇴실 QR이 안 찍힘',
+                status: '규정상 요청 가능 사유 (제34조④)',
+                badgeClass: 'bg-blue-100 text-blue-700',
+                hasDraft: true,
+                studentId: 'KDT2026_02'
+            },
+            {
+                sender: '이도현',
+                category: '지각 사유',
+                content: '버스 지연, 09:20 도착 예정',
+                status: '요청 사유 아님 – 기록용',
+                badgeClass: 'bg-gray-100 text-gray-600',
+                hasDraft: false
+            },
+            {
+                sender: '챗봇 전달',
+                category: '공가 문의',
+                content: '병원 진료 확인서로 출석 인정되나요?',
+                status: '담임 확인 필요',
+                badgeClass: 'bg-amber-100 text-amber-800',
+                hasDraft: false
+            }
+        ];
+
+        let currentTheme = 'default';
+        try {
+            const saved = localStorage.getItem('kdt_dashboard_theme');
+            if (saved) currentTheme = saved;
+        } catch (e) {}
+
+        function setTheme(theme) {
+            currentTheme = theme;
+            try { localStorage.setItem('kdt_dashboard_theme', theme); } catch (e) {}
+
+            document.body.classList.remove('theme-cute', 'theme-hacker');
+            if (theme === 'cute') document.body.classList.add('theme-cute');
+            if (theme === 'hacker') document.body.classList.add('theme-hacker');
+
+            ['default', 'cute', 'hacker'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (!btn) return;
+                if (t === theme) {
+                    btn.className = 'px-2.5 py-1 rounded-lg font-bold bg-white text-slate-900 shadow-sm transition';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-lg font-semibold opacity-80 hover:opacity-100 transition';
+                }
+            });
+
+            const titleEl = document.getElementById('header-title');
+            const badgeEl = document.getElementById('header-badge');
+            const tableHeadingEl = document.getElementById('table-heading');
+
+            if (theme === 'cute') {
+                badgeEl.className = 'bg-pink-500 text-white text-xs font-bold px-2.5 py-1 rounded-full';
+                badgeEl.innerText = '🌸 귀염뽀짝 담임모드';
+                titleEl.innerText = 'AI 출결 관리 대시보드 🌷';
+                tableHeadingEl.innerText = '🎀 훈련생 실시간 출결 및 표시 기준 현황';
+            } else if (theme === 'hacker') {
+                badgeEl.className = 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs font-bold px-2.5 py-1 rounded';
+                badgeEl.innerText = 'ROOT@KDT-AX:~#';
+                titleEl.innerText = 'ATTENDANCE_INTRUSION_&_OPS_CONSOLE';
+                tableHeadingEl.innerText = '> LIVE_TRAINEE_ATTENDANCE_MATRIX [24 NODES]';
+            } else {
+                badgeEl.className = 'bg-blue-500 text-white text-xs font-bold px-2.5 py-1 rounded';
+                badgeEl.innerText = 'KDT AX 관리';
+                titleEl.innerText = 'AI 출결 관리 대시보드';
+                tableHeadingEl.innerText = '📋 훈련생 실시간 출결 및 표시 기준 현황';
+            }
+        }
+
+        document.getElementById('kpi-total').innerText = students.length + '명';
+        const avgRate = (students.reduce((acc, s) => acc + s['출석률(%)'], 0) / students.length).toFixed(1);
+        document.getElementById('kpi-avg').innerText = avgRate + '%';
+        document.getElementById('kpi-alert').innerText = students.filter(s => s['상태등급'] !== '정상').length + '명';
+        document.getElementById('kpi-qr').innerText = students.filter(s => s['QR미인증_누적'] >= 2).length + '명';
+
+        function renderTable(filterType = 'ALL') {
+            const tbody = document.getElementById('student-tbody');
+            tbody.innerHTML = '';
+
+            ['ALL', 'ALERT', 'QR'].forEach(type => {
+                const btn = document.getElementById(`filter-${type}`);
+                if (!btn) return;
+                if (type === filterType) {
+                    btn.className = 'filter-btn bg-slate-800 text-white text-xs px-3 py-1.5 rounded-md font-medium';
+                } else {
+                    btn.className = 'filter-btn bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs px-3 py-1.5 rounded-md font-medium';
+                }
+            });
+
+            let filtered = students;
+            if (filterType === 'ALERT') filtered = students.filter(s => s['상태등급'] !== '정상');
+            if (filterType === 'QR') filtered = students.filter(s => s['QR미인증_누적'] >= 1);
+
+            filtered.forEach(s => {
+                const isAlert = s['상태등급'] !== '정상';
+                const badgeClass = isAlert ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-emerald-100 text-emerald-700';
+                const rowBg = isAlert ? 'bg-rose-50/40' : 'hover:bg-gray-50';
+
+                const tr = document.createElement('tr');
+                tr.className = rowBg;
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3">
+                        <div class="font-semibold text-slate-800">${s['이름']} <span class="text-xs font-normal text-gray-400">(${s['거주지']})</span></div>
+                        <div class="text-[11px] text-gray-500">${s['표시기준']}</div>
+                    </td>
+                    <td class="py-2.5 px-2 text-center text-xs">${s['결석']} / ${s['지각']} / ${s['조퇴']}</td>
+                    <td class="py-2.5 px-2 text-center font-semibold">${s['환산결석']}일</td>
+                    <td class="py-2.5 px-2 text-center font-bold ${s['출석률(%)'] <= 80 ? 'text-rose-600' : 'text-slate-700'}">${s['출석률(%)']}%</td>
+                    <td class="py-2.5 px-2 text-center">
+                        <span class="${s['QR미인증_누적'] >= 2 ? 'bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded' : 'text-gray-400'}">${s['QR미인증_누적']}회</span>
+                    </td>
+                    <td class="py-2.5 px-2 text-center">
+                        <span class="text-xs px-2 py-0.5 rounded-full ${badgeClass}">${s['상태등급']}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right">
+                        <button onclick='selectStudent(${JSON.stringify(s)})' class="text-xs bg-white border border-gray-300 hover:bg-blue-50 hover:border-blue-300 text-slate-700 px-2.5 py-1 rounded shadow-sm">
+                            알림 작성
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterTable(type) {
+            renderTable(type);
+        }
+
+        function selectStudent(s) {
+            document.getElementById('target-badge').innerText = `수신자: ${s['이름']}`;
+            const msgBox = document.getElementById('msg-box');
+            const noticeBox = document.getElementById('msg-notice-box');
+            const sendBtn = document.getElementById('send-msg-btn');
+
+            msgBox.classList.remove('hidden');
+            noticeBox.classList.add('hidden');
+            sendBtn.disabled = false;
+            sendBtn.className = 'bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition';
+
+            if (s['추가결석_가능일수'] === 0 || s['표시기준'].includes('추가 결석 가능 0일')) {
+                msgBox.value = `[스마트인재개발원 출결 안내] 현재 단위기간 출석률은 ${s['출석률(%)']}%이고, 추가 결석 가능 일수는 ${s['추가결석_가능일수']}일입니다. 지각·조퇴·외출은 3회가 되면 결석 1일로 환산됩니다(운영규정 제34조). 궁금한 점은 출결 챗봇이나 담임에게 문의해 주세요.`;
+            } else if (s['QR미인증_누적'] >= 2 || s['표시기준'].includes('QR 미인증 누적')) {
+                msgBox.value = `[스마트인재개발원 QR 출결 안내] 이번 단위기간 QR 입·퇴실 미인증이 ${s['QR미인증_누적']}회 있었습니다. 출결은 나중에 고칠 수 없으니 입실 09:00, 퇴실 18:00 전에 꼭 인증해 주세요. 카드 분실·단말기 고장이었다면 앱의 '사유 제출'에 남겨 주세요.`;
+            } else if (s['잔여_지각조퇴누적'] >= 2 || s['표시기준'].includes('지각·조퇴 누적')) {
+                msgBox.value = '';
+                msgBox.classList.add('hidden');
+                noticeBox.classList.remove('hidden');
+                noticeBox.innerText = '주의 표시 학생입니다. 설문 결과 이탈을 고민하는 학생은 먼저 연락받는 것을 부담스러워하는 비율이 높아(43%), 자동 메시지는 보내지 않습니다. 상담 여부는 담임이 판단합니다.';
+                sendBtn.disabled = true;
+                sendBtn.className = 'bg-gray-200 text-gray-400 font-bold text-xs px-4 py-2 rounded-lg cursor-not-allowed';
+            } else {
+                msgBox.value = `[스마트인재개발원 출결 안내] 안녕하세요, ${s['이름']}님! 현재 출석률은 ${s['출석률(%)']}%로 양호하게 유지되고 있습니다. 오늘도 퇴실 QR 체크 잊지 마세요!`;
+            }
+        }
+
+        function sendMessage() {
+            const btn = document.getElementById('send-msg-btn');
+            if (btn.disabled) return;
+            const badge = document.getElementById('target-badge').innerText;
+            showToast(`✅ ${badge} 님에게 카카오톡 안내 알림을 보냈습니다!`);
+        }
+
+        function copyReport() {
+            const alertStudents = students.filter(s => s['상태등급'] !== '정상');
+            const qrStudents = students.filter(s => s['QR미인증_누적'] >= 2);
+            const alertDesc = alertStudents.map(s => {
+                if (s['추가결석_가능일수'] === 0) return `${s['이름']}(추가 결석 가능 ${s['추가결석_가능일수']}일)`;
+                return `${s['이름']}(지각·조퇴 누적 ${s['잔여_지각조퇴누적']}회)`;
+            }).join(', ');
+            const qrNames = qrStudents.map(s => s['이름']).join(', ');
+
+            const summary = `[스마트인재개발원 일일 출결 요약]
+- 재적 ${students.length}명 / 평균 출석률 ${avgRate}% (지각·조퇴·외출 3회 = 결석 1일 자동 환산)
+- 주의 표시 ${alertStudents.length}명: ${alertDesc}
+- QR 미인증 누적 2회 이상 ${qrStudents.length}명: ${qrNames}
+- 학생 제출 사유 ${reasonInbox.length}건 (사유함 참고)`;
+            navigator.clipboard.writeText(summary);
+            showToast('📋 담임 보고용 일일 출결 요약이 클립보드에 복사되었습니다!');
+        }
+
+        function openWeeklyStatsModal() {
+            const sumAbsent = students.reduce((acc, s) => acc + s['결석'], 0);
+            const sumLate = students.reduce((acc, s) => acc + s['지각'], 0);
+            const sumEarly = students.reduce((acc, s) => acc + s['조퇴'], 0);
+
+            document.getElementById('stat-sum-absent').innerText = `${sumAbsent}일`;
+            document.getElementById('stat-sum-late').innerText = `${sumLate}회`;
+            document.getElementById('stat-sum-early').innerText = `${sumEarly}회`;
+
+            const lowCount = students.filter(s => s['출석률(%)'] <= 80).length;
+            const midCount = students.filter(s => s['출석률(%)'] > 80 && s['출석률(%)'] < 90).length;
+            const highCount = students.filter(s => s['출석률(%)'] >= 90).length;
+            const total = students.length;
+
+            document.getElementById('band-low-label').innerText = `${lowCount}명`;
+            document.getElementById('band-mid-label').innerText = `${midCount}명`;
+            document.getElementById('band-high-label').innerText = `${highCount}명`;
+
+            document.getElementById('band-low-bar').style.width = `${Math.round((lowCount / total) * 100)}%`;
+            document.getElementById('band-mid-bar').style.width = `${Math.round((midCount / total) * 100)}%`;
+            document.getElementById('band-high-bar').style.width = `${Math.round((highCount / total) * 100)}%`;
+
+            const modal = document.getElementById('weekly-stats-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function selectFaq(q) {
+            const win = document.getElementById('chat-window');
+            win.innerHTML += `<div class="text-right"><span class="inline-block bg-blue-600 text-white p-2 rounded-lg text-left">${q}</span></div>`;
+
+            let ans = '';
+            if (q.includes('지각')) {
+                ans = "📌 <b>지각·조퇴·외출 환산 규정:</b><br>지각, 조퇴, 외출은 종류와 무관하게 <b>누적 3회당 결석 1일</b>로 환산됩니다. (예: 지각 2회 + 조퇴 1회 = 결석 1일)<br><span class='text-[11px] text-blue-700 font-semibold block mt-1'>근거: 운영규정 제34조②</span>";
+            } else if (q.includes('병원')) {
+                ans = "🏥 <b>공가 출석 인정 안내:</b><br>출석으로 인정되는 사유와 인정 일수는 운영규정 별표 3에 정해져 있습니다(제34조②2). 해당 여부는 담임 선생님이 확인 후 안내드립니다. → <b>담임에게 전달됨</b>";
+            } else if (q.includes('장려금') || q.includes('수료')) {
+                ans = "💰 <b>훈련장려금 및 수료 기준:</b><br>단위기간(1개월) 소정출석일의 <b>80% 이상</b> 출석 시 훈련장려금이 지급되며, 전체 과정 출석률 80% 이상이어야 최종 수료가 인정됩니다.<br><span class='text-[11px] text-blue-700 font-semibold block mt-1'>근거: 운영규정 제49조① / 운영규정 제38조①</span>";
+            } else if (q.includes('확인서')) {
+                ans = "📄 <b>기관 서류 안내:</b><br>기관 안내문 기준으로 답변합니다. (시연용: 행정실 문의 안내)";
+            }
+
+            setTimeout(() => {
+                win.innerHTML += `<div class="theme-card bg-white p-2.5 rounded-lg shadow-sm border border-gray-100 text-gray-700 leading-relaxed">${ans}</div>`;
+                win.scrollTop = win.scrollHeight;
+            }, 200);
+        }
+
+        function renderReasonInbox() {
+            const listEl = document.getElementById('reason-inbox-list');
+            document.getElementById('inbox-count-badge').innerText = `${reasonInbox.length}건`;
+            listEl.innerHTML = reasonInbox.map(item => `
+                <div class="theme-subbox p-3 rounded-lg border border-gray-200 bg-slate-50/70 space-y-1.5">
+                    <div class="flex justify-between items-center gap-1">
+                        <span class="font-bold text-slate-800">${item.sender} <span class="font-normal text-gray-500">| ${item.category}</span></span>
+                    </div>
+                    <p class="text-gray-700">"${item.content}"</p>
+                    <div class="flex flex-wrap justify-between items-center gap-1.5 pt-1">
+                        <span class="text-[11px] px-2 py-0.5 rounded font-semibold ${item.badgeClass}">${item.status}</span>
+                        ${item.hasDraft ? `<button onclick="openDraftModal('${item.sender}', '${item.studentId}', '${item.content}')" class="text-[11px] bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 px-2.5 py-1 rounded font-semibold shadow-sm">출석입력요청대장 초안 보기</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openDraftModal(name, studentId, content) {
+            document.getElementById('draft-student-name').innerText = `${name} (${studentId})`;
+            document.getElementById('draft-date').innerText = '2026-12-11 (퇴실 18:00)';
+            document.getElementById('draft-reason').innerText = `${content} (운영규정 제34조④ 해당)`;
+            const modal = document.getElementById('request-draft-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function copyDraftText() {
+            const name = document.getElementById('draft-student-name').innerText;
+            const dt = document.getElementById('draft-date').innerText;
+            const reason = document.getElementById('draft-reason').innerText;
+            const text = `[출석입력요청대장 초안 - 운영규정 제34조⑤ 별지 제18호서식]
+- 훈련생: ${name}
+- 요청 일자: ${dt}
+- 요청 사유: ${reason}
+- 증빙 첨부: 단말기 오류 화면 캡처 / 훈련기관 확인서`;
+            navigator.clipboard.writeText(text);
+            showToast('📄 출석입력요청대장 초안이 클립보드에 복사되었습니다.');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showToast(text) {
+            const t = document.getElementById('toast');
+            t.innerText = text;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3000);
+        }
+
+        setTheme(currentTheme);
+        renderTable('ALL');
+        selectStudent(students[0]);
+        renderReasonInbox();
+    </script>
+</body>
+</html>
