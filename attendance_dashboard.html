@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+attendance_dashboard_html = """<!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
@@ -100,7 +100,7 @@
                 <button id="theme-btn-hacker" onclick="setTheme('hacker')" class="px-2.5 py-1 rounded-lg font-semibold transition">💻 해킹 모드</button>
             </div>
 
-            <span class="text-xs opacity-80 mr-1 hidden md:inline">기준일: 2026-12-11 (단위기간 20일)</span>
+            <span class="text-xs opacity-80 mr-1 hidden md:inline">기준일: 2026-12-14 (단위기간 20일)</span>
             <button onclick="copyReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition shadow">
                 📋 일일 출결 요약 복사
             </button>
@@ -131,9 +131,9 @@
                 <p class="text-xs text-rose-500 mt-2">기준: 추가 결석 가능 0일 또는 지각·조퇴 누적 2회</p>
             </div>
             <div class="theme-card bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-                <p class="text-sm text-gray-500 font-medium">QR 미인증 누적 2회 이상</p>
+                <p class="text-sm text-gray-500 font-medium">QR 미인증 예방 알림 대상</p>
                 <p class="text-3xl font-bold text-amber-600 mt-1" id="kpi-qr">0명</p>
-                <p class="text-xs text-amber-600 mt-2">입·퇴실 인증 시간 전 알림 대상</p>
+                <p class="text-xs text-amber-600 mt-2">마감 전 사전 예방 알림 발송 (단순 실수 사후 정정 불가)</p>
             </div>
         </section>
 
@@ -179,7 +179,7 @@
                         <span id="target-badge" class="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-semibold">수신자: 김민준</span>
                     </div>
                     <p class="text-[11px] text-gray-400 mb-2.5 leading-snug">
-                        QR 미인증 알림은 담임이 보내지 않아도 인증 시간 전 카카오톡 알림톡 + 앱 알람으로 자동 발송
+                        단순 실수 사후 정정은 불가하므로 입·퇴실 마감 전(아침 08:50 이전 등) 카카오톡 알림톡 + 앱 알람으로 사전 예방 알림 발송
                     </p>
                     <textarea id="msg-box" rows="6" class="w-full text-xs leading-relaxed p-3 bg-yellow-50/70 border border-yellow-200 rounded-lg focus:outline-none text-gray-700"></textarea>
                     <div id="msg-notice-box" class="theme-subbox hidden w-full text-xs leading-relaxed p-3 bg-gray-100 border border-gray-200 rounded-lg text-gray-500"></div>
@@ -261,7 +261,7 @@
                     </tr>
                     <tr class="border-b border-gray-200">
                         <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">요청 일자</th>
-                        <td class="px-3 py-2.5 text-slate-800" id="draft-date">2026-12-11 (퇴실 18:00)</td>
+                        <td class="px-3 py-2.5 text-slate-800" id="draft-date">2026-12-14 (퇴실 18:00)</td>
                     </tr>
                     <tr class="border-b border-gray-200">
                         <th class="theme-table-head bg-gray-50 text-left px-3 py-2.5 text-gray-600 font-semibold border-r">요청 사유</th>
@@ -279,7 +279,7 @@
             </div>
 
             <p class="text-[11px] text-gray-500 leading-relaxed">
-                ※ 운영규정 제34조④⑥에 따라 카드 분실·단말기 고장 등 정해진 사유만 다음날까지 출석입력 요청이 가능하며, 최종 처리는 관할 노동관서에서 진행합니다.
+                ※ 단순 실수 사후 정정은 불가하며, 운영규정 제34조④⑥에 따른 카드 분실·단말기 고장 등 정해진 예외 사유만 다음날까지 출석입력 요청이 가능합니다.
             </p>
 
             <div class="flex justify-end gap-2 pt-1">
@@ -360,7 +360,7 @@
     <script>
         const students = [
             {"학번":"KDT2026_01","이름":"김민준","거주지":"서구","연락처":"010-0000-0001","단위기간_일수":20,"실출석일":16,"결석":3,"지각":2,"조퇴":1,"외출":0,"환산결석":4,"잔여_지각조퇴누적":0,"출석률(%)":80.0,"추가결석_가능일수":0,"QR미인증_누적":0,"상태등급":"주의","표시기준":"추가 결석 가능 0일 (장려금 80% 기준)"},
-            {"학번":"KDT2026_02","이름":"박서연","거주지":"동구","연락처":"010-0000-0002","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":3,"상태등급":"정상","표시기준":"QR 미인증 누적 3회 (인증 시간 안내 필요)"},
+            {"학번":"KDT2026_02","이름":"박서연","거주지":"동구","연락처":"010-0000-0002","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":1,"환산결석":0,"잔여_지각조퇴누적":1,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":3,"상태등급":"정상","표시기준":"QR 미인증 예방 알림 대상 (마감 전 사전 안내)"},
             {"학번":"KDT2026_03","이름":"이도현","거주지":"광산구","연락처":"010-0000-0003","단위기간_일수":20,"실출석일":19,"결석":1,"지각":2,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":2,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":1,"상태등급":"주의","표시기준":"지각·조퇴 누적 2회 (1회 더 지각하면 결석 1일)"},
             {"학번":"KDT2026_04","이름":"최지우","거주지":"광산구","연락처":"010-0000-0004","단위기간_일수":20,"실출석일":20,"결석":0,"지각":0,"조퇴":0,"외출":0,"환산결석":0,"잔여_지각조퇴누적":0,"출석률(%)":100.0,"추가결석_가능일수":4,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
             {"학번":"KDT2026_05","이름":"정하준","거주지":"광산구","연락처":"010-0000-0005","단위기간_일수":20,"실출석일":19,"결석":0,"지각":3,"조퇴":0,"외출":0,"환산결석":1,"잔여_지각조퇴누적":0,"출석률(%)":95.0,"추가결석_가능일수":3,"QR미인증_누적":0,"상태등급":"정상","표시기준":"정상"},
@@ -399,7 +399,7 @@
                 sender: '이도현',
                 category: '지각 사유',
                 content: '버스 지연, 09:20 도착 예정',
-                status: '요청 사유 아님 – 기록용',
+                status: '단순 실수 사후 정정 불가 – 기록용',
                 badgeClass: 'bg-gray-100 text-gray-600',
                 hasDraft: false
             },
@@ -531,8 +531,8 @@
 
             if (s['추가결석_가능일수'] === 0 || s['표시기준'].includes('추가 결석 가능 0일')) {
                 msgBox.value = `[스마트인재개발원 출결 안내] 현재 단위기간 출석률은 ${s['출석률(%)']}%이고, 추가 결석 가능 일수는 ${s['추가결석_가능일수']}일입니다. 지각·조퇴·외출은 3회가 되면 결석 1일로 환산됩니다(운영규정 제34조). 궁금한 점은 출결 챗봇이나 담임에게 문의해 주세요.`;
-            } else if (s['QR미인증_누적'] >= 2 || s['표시기준'].includes('QR 미인증 누적')) {
-                msgBox.value = `[스마트인재개발원 QR 출결 안내] 이번 단위기간 QR 입·퇴실 미인증이 ${s['QR미인증_누적']}회 있었습니다. 출결은 나중에 고칠 수 없으니 입실 09:00, 퇴실 18:00 전에 꼭 인증해 주세요. 카드 분실·단말기 고장이었다면 앱의 '사유 제출'에 남겨 주세요.`;
+            } else if (s['QR미인증_누적'] >= 2 || s['표시기준'].includes('QR 미인증')) {
+                msgBox.value = `[스마트인재개발원 QR 사전 예방 알림] 단순 실수로 QR을 놓치면 사후 정정이 불가합니다. 입실(09:00)·퇴실(18:00) 마감 전 안내에 맞춰 꼭 QR을 찍어 주세요(누적 미인증 ${s['QR미인증_누적']}회). 카드 분실·단말기 고장 등 예외 사유만 앱 '사유 제출'에 남겨 주세요.`;
             } else if (s['잔여_지각조퇴누적'] >= 2 || s['표시기준'].includes('지각·조퇴 누적')) {
                 msgBox.value = '';
                 msgBox.classList.add('hidden');
@@ -541,7 +541,7 @@
                 sendBtn.disabled = true;
                 sendBtn.className = 'bg-gray-200 text-gray-400 font-bold text-xs px-4 py-2 rounded-lg cursor-not-allowed';
             } else {
-                msgBox.value = `[스마트인재개발원 출결 안내] 안녕하세요, ${s['이름']}님! 현재 출석률은 ${s['출석률(%)']}%로 양호하게 유지되고 있습니다. 오늘도 퇴실 QR 체크 잊지 마세요!`;
+                msgBox.value = `[스마트인재개발원 출결 안내] 안녕하세요, ${s['이름']}님! 현재 출석률은 ${s['출석률(%)']}%로 양호하게 유지되고 있습니다. 입·퇴실 마감 전 QR 체크 잊지 마세요!`;
             }
         }
 
@@ -561,11 +561,7 @@
             }).join(', ');
             const qrNames = qrStudents.map(s => s['이름']).join(', ');
 
-            const summary = `[스마트인재개발원 일일 출결 요약]
-- 재적 ${students.length}명 / 평균 출석률 ${avgRate}% (지각·조퇴·외출 3회 = 결석 1일 자동 환산)
-- 주의 표시 ${alertStudents.length}명: ${alertDesc}
-- QR 미인증 누적 2회 이상 ${qrStudents.length}명: ${qrNames}
-- 학생 제출 사유 ${reasonInbox.length}건 (사유함 참고)`;
+            const summary = `[스마트인재개발원 일일 출결 요약]\n- 재적 ${students.length}명 / 평균 출석률 ${avgRate}% (지각·조퇴·외출 3회 = 결석 1일 자동 환산)\n- 주의 표시 ${alertStudents.length}명: ${alertDesc}\n- QR 미인증 예방 알림 대상 ${qrStudents.length}명: ${qrNames} (단순 실수 사후 정정 불가, 마감 전 사전 알림)\n- 학생 제출 사유 ${reasonInbox.length}건 (사유함 참고)`;
             navigator.clipboard.writeText(summary);
             showToast('📋 담임 보고용 일일 출결 요약이 클립보드에 복사되었습니다!');
         }
@@ -637,7 +633,7 @@
 
         function openDraftModal(name, studentId, content) {
             document.getElementById('draft-student-name').innerText = `${name} (${studentId})`;
-            document.getElementById('draft-date').innerText = '2026-12-11 (퇴실 18:00)';
+            document.getElementById('draft-date').innerText = '2026-12-14 (퇴실 18:00)';
             document.getElementById('draft-reason').innerText = `${content} (운영규정 제34조④ 해당)`;
             const modal = document.getElementById('request-draft-modal');
             modal.classList.remove('hidden');
@@ -648,11 +644,7 @@
             const name = document.getElementById('draft-student-name').innerText;
             const dt = document.getElementById('draft-date').innerText;
             const reason = document.getElementById('draft-reason').innerText;
-            const text = `[출석입력요청대장 초안 - 운영규정 제34조⑤ 별지 제18호서식]
-- 훈련생: ${name}
-- 요청 일자: ${dt}
-- 요청 사유: ${reason}
-- 증빙 첨부: 단말기 오류 화면 캡처 / 훈련기관 확인서`;
+            const text = `[출석입력요청대장 초안 - 운영규정 제34조⑤ 별지 제18호서식]\n- 훈련생: ${name}\n- 요청 일자: ${dt}\n- 요청 사유: ${reason}\n- 증빙 첨부: 단말기 오류 화면 캡처 / 훈련기관 확인서`;
             navigator.clipboard.writeText(text);
             showToast('📄 출석입력요청대장 초안이 클립보드에 복사되었습니다.');
         }
@@ -677,3 +669,9 @@
     </script>
 </body>
 </html>
+"""
+
+with open("attendance_dashboard.html", "w", encoding="utf-8") as f:
+    f.write(attendance_dashboard_html.strip())
+
+print("✅ 피드백 및 테마 선택 기능이 반영된 전체 attendance_dashboard.html 저장 완료!")
